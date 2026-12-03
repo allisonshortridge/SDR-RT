@@ -26,8 +26,8 @@ module testbench_lowpass();
         #10;
         reset = 1'b0;
         // read in our test vectors
-        $readmemb("lowpass_input.txt", test_data);
-        fd = $fopen("lowpass_output.txt","w");
+        $readmemb("lp_input.txt", test_data);
+        fd = $fopen("lp_output.txt","w");
         
         // for each test vector apply inputs
         for (i = 0; i < 100000; i = i + 1)
