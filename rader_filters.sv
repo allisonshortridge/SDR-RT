@@ -69,7 +69,7 @@ module rader_filters #(parameter WIDTH = 20)(
         //prod1 = a2*sum1;                         // a^2(i[n - 2] - x[n - 1])
         //prod2 = b2*sum2;                         // b^2(x[n] + q[n - 2])
         sum1 = data_in3 + prod1[35:16] - prod2[35:16];            // x[n - 3] + a^2(i[n - 2] - x[n - 1]) 
-        sum2 = data_in2 - prod3[35:16] - prod4[35:16];                // b^2(x[n] + q[n - 2]) - x[n - 2]
+        sum2 = 20'h0DDFF + prod3[35:16] + prod4[35:16] - data_in2;                 // b^2(x[n] + q[n - 2]) - x[n - 2]
         data_out_i0 = sum1[WIDTH-1:0];                        // i[n] = x[n - 3] + a^2(i[n - 2] - x[n - 1]) 
         data_out_q0 = sum2[WIDTH-1:0];                        // q[n] = b^2(x[n] + q[n - 2]) - x[n - 2]
         end
