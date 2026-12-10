@@ -1,61 +1,66 @@
 module testbench_rader();
- 
+
     reg   clock;
     reg   reset;
     reg   ready;
-    
- reg  [19:0] data_in;         // input data
- wire  [19:0] data_out1;      //  output of first downsampler
- wire  [19:0] data_out2;      //  inphase output
- wire  [19:0] data_out3;      //  quadrature output
- wire  [19:0] data_out4;      //
- wire  [19:0] data_out5;      //
- wire  [19:0] data_out6;      //
- wire ready_out1;             //
- wire ready_out2;             //
- wire ready_out3;             //
- integer i;
- integer fd;
- 
+
+    reg  [19:0] data_in;          // input data
+    wire [19:0] data_in_dc;       // input data with the offset removed
+    wire [19:0] data_out1;        // output of first downsampler
+    wire [19:0] data_out2;        // inphase output
+    wire [19:0] data_out3;        // quadrature output
+    wire ready_out1;
+    wire ready_out2;
+    integer i;
+    integer fd;
+    integer count;
+
     // memory to hold our test vectors
-    reg [19:0] test_data [100000:0];
-    
- downsampler_2 ds2(reset, ready, data_in, data_out1, ready_out1); //      
-      
- rader_filters rf(ready_out1, reset, data_out1, data_out2, data_out3); // 
-     
- downsampler_4 ds4_1(reset, ready_out1,data_out2, data_out4,ready_out2); // 
-    
- downsampler_4 ds4_2(reset, ready_out1,data_out3, data_out5,ready_out3);   // downsampling quadrature
-    
- lowpass_filter lpf(ready_out3, reset, data_out5, data_out6);      // filtering inphase
-    
+    reg [19:0] test_data [1048575:0];
+
+    // remove the XADC offset before the filters
+    assign data_in_dc = data_in - 20'd32768;
+
+    downsampler_2 ds2(clock, reset, ready, data_in_dc, data_out1, ready_out1);                  // 800 kS/s -> 400 kS/s
+
+    rader_filters rf(clock, reset, ready_out1, data_out1, data_out2, data_out3, ready_out2);     // inphase and quadrature
+
     always #5 clock = ~clock;
-    
+
     initial
     begin
         clock = 1'b0;
         reset = 1'b1;
         ready = 1'b0;
-        #10;
-        reset = 1'b0;
+        data_in = 20'd32768;
+        count = 0;
         // read in our test vectors
         $readmemb("sample_received.txt", test_data);
-     fd = $fopen("quadrature.txt","w"); // change name to whatever you are capturing
-        
+        fd = $fopen("rader_output.txt","w"); // change name to whatever you are capturing
+        #40;
+        reset = 1'b0;
+
         // for each test vector apply inputs
-        for (i = 0; i < 100000; i = i + 1)
+        for (i = 0; i < 200000; i = i + 1)
         begin
-            data_in = test_data[i][19:0];
-            ready = 1'b1;
-            #5;
-            ready = 1'b0; 
-            if (i % 8 == 0) begin
-             $fwrite(fd,"%b\n",data_out6); // 6 for filtered inphase, 5 for unfiltered inphase, 4 for unfiltered quadrature
-            end
-            #5;
+            @(posedge clock);
+            data_in <= test_data[i][19:0];
+            ready <= 1'b1;
+            @(posedge clock);
+            ready <= 1'b0;
+            repeat (8) @(posedge clock);
         end
+        repeat (50) @(posedge clock);
+        $display("wrote %0d samples", count);
         $fclose(fd);
-        $stop; 
+        $stop;
+    end
+
+    // write every rader output sample
+    always @(posedge clock) begin
+        if (ready_out2) begin
+            $fwrite(fd,"%0d %0d\n",$signed(data_out2),$signed(data_out3));
+            count = count + 1;
+        end
     end
 endmodule
